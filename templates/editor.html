@@ -1,0 +1,226 @@
+{% extends "base.html" %}
+
+{% block title %}Edit document - DOCXPress{% endblock %}
+
+{% block content %}
+<div class="editor-container">
+    <!-- top toolbar -->
+    <div class="toolbar">
+        <div class="toolbar-left">
+            <button onclick="returnToHome()" class="btn btn-secondary">
+                ← Close & Return
+            </button>
+            <span class="session-id">sessionID: {{ session_id }}</span>
+            {% if has_saved_changes %}
+            <span class="saved-indicator" title="有已保存的修改">💾</span>
+            {% endif %}
+        </div>
+        <div class="toolbar-right">
+            <button onclick="saveChanges()" class="btn btn-primary">
+                💾 Save
+            </button>
+            <button onclick="resetForm()" class="btn btn-secondary">
+                🔄 Reset
+            </button>
+            <div class="dropdown">
+                <button class="btn btn-primary dropdown-toggle">
+                    📥 Export to
+                </button>
+                <div class="dropdown-content">
+                    <a href="javascript:exportToDocx()">DOCX</a>
+                    <a href="javascript:exportToPDF()">PDF</a>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Document statistics -->
+    <div class="stats-card">
+        <h3>📊 Document Statistics</h3>
+        <div class="stats-grid">
+            <div class="stat-item">
+                <span class="stat-label">number of paragraphs</span>
+                <span class="stat-value">{{ content.paragraphs | length }}</span>
+            </div>
+            <div class="stat-item">
+                <span class="stat-label">Number of tables</span>
+                <span class="stat-value">{{ content.tables | length }}</span>
+            </div>
+            <div class="stat-item">
+                <span class="stat-label">Editable area</span>
+                <span class="stat-value">
+                    {{ content.paragraphs | selectattr("editable") | list | length }} paragraphs / 
+                    {% set cell_count = namespace(value=0) %}
+                    {% for table in content.tables %}
+                        {% for row in table.rows %}
+                            {% for cell in row %}
+                                {% if cell.editable %}
+                                    {% set cell_count.value = cell_count.value + 1 %}
+                                {% endif %}
+                            {% endfor %}
+                        {% endfor %}
+                    {% endfor %}
+                    {{ cell_count.value }} cells
+                </span>
+            </div>
+        </div>
+    </div>
+
+    <!-- Document content area -->
+    <div id="document-content" class="document-content">
+        {% if content.paragraphs or content.tables %}
+            <!-- Paragraph content -->
+            {% for para in content.paragraphs %}
+                {% if para.editable %}
+                    <div class="editable-area" 
+                        id="{{ para.id }}"
+                        data-original-text="{{ para.text | e }}"
+                        data-type="paragraph"
+                        data-style="{{ para.style }}"
+                        spellcheck="false">
+                        <!-- 每个run作为一个独立的可编辑span -->
+                        {% for run in para.runs %}
+                            <span class="editable-run" 
+                                  contenteditable="true" 
+                                  data-run-id="{{ run.id }}" 
+                                  data-original-run-text="{{ run.text | e }}" 
+                                  data-bold="{{ run.bold|default(false) }}" 
+                                  data-italic="{{ run.italic|default(false) }}" 
+                                  data-underline="{{ run.underline|default(false) }}"
+                                  style="white-space: pre-wrap;">{{ run.text | e }}</span>
+                        {% endfor %}
+                    </div>
+                {% else %}
+                    <div class="readonly-area" 
+                        id="{{ para.id }}"
+                        data-type="paragraph"
+                        data-style="{{ para.style }}">
+                        {% for run in para.runs %}
+                            <span class="readonly-run" 
+                                data-run-id="{{ run.id }}" 
+                                data-bold="{{ run.bold|default(false) }}" 
+                                data-italic="{{ run.italic|default(false) }}" 
+                                data-underline="{{ run.underline|default(false) }}">{{ run.text | e }}</span>
+                        {% endfor %}
+                    </div>
+                {% endif %}
+            {% endfor %}
+
+            <!-- Table content -->
+            {% for table in content.tables %}
+                <div class="table-container">
+                    <table id="{{ table.id }}" data-table-index="{{ loop.index0 }}">
+                        {% for row in table.rows %}
+                            <tr data-row-index="{{ loop.index0 }}">
+                                {% for cell in row %}
+                                    {% if cell.editable %}
+                                        <td class="editable-cell {% if cell.is_placeholder %}placeholder-cell{% endif %}" 
+                                            id="{{ cell.id }}"
+                                            data-original-text="{{ cell.text | e }}"
+                                            data-type="cell"
+                                            data-row="{{ cell.row }}"
+                                            data-col="{{ cell.col }}">
+                                            <!-- 每个run作为独立的可编辑span -->
+                                            {% for run in cell.runs %}
+                                                <span class="editable-run" 
+                                                    contenteditable="true" 
+                                                    data-run-id="{{ run.id }}" 
+                                                    data-original-run-text="{{ run.text | e }}" 
+                                                    data-bold="{{ run.bold|default(false) }}" 
+                                                    data-italic="{{ run.italic|default(false) }}" 
+                                                    data-underline="{{ run.underline|default(false) }}"
+                                                    style="white-space: pre-wrap;">{{ run.text | e }}</span>
+                                            {% endfor %}
+                                        </td>
+                                    {% else %}
+                                        <td class="readonly-cell {% if cell.is_placeholder %}placeholder-cell{% endif %}"
+                                            id="{{ cell.id }}"
+                                            data-type="cell"
+                                            data-row="{{ cell.row }}"
+                                            data-col="{{ cell.col }}">
+                                            {% for run in cell.runs %}
+                                                <span class="readonly-run" 
+                                                    data-run-id="{{ run.id }}" 
+                                                    data-bold="{{ run.bold|default(false) }}" 
+                                                    data-italic="{{ run.italic|default(false) }}" 
+                                                    data-underline="{{ run.underline|default(false) }}">{{ run.text | e }}</span>
+                                            {% endfor %}
+                                        </td>
+                                    {% endif %}
+                                {% endfor %}
+                            </tr>
+                        {% endfor %}
+                    </table>
+                </div>
+            {% endfor %}
+
+        {% else %}
+            <!-- Empty document prompt -->
+            <div class="empty-state">
+                <div class="empty-icon">📄</div>
+                <h3>Document is empty</h3>
+                <p>No editable content found，Check, pleaseDOCXWhether the document contains text content.</p>
+                <button onclick="location.reload()" class="btn btn-secondary">
+                    🔄 reload
+                </button>
+            </div>
+        {% endif %}
+    </div>
+
+    <!-- bottom control bar -->
+    <div class="controls">
+        <button onclick="saveChanges()" class="btn btn-primary">💾 Save Changes</button>
+        <button onclick="resetForm()" class="btn btn-secondary">🔄 Reset Contents</button>
+        <button onclick="exportToDocx()" class="btn btn-primary">📥 Export to DOCX</button>
+        <button onclick="exportToPDF()" class="btn btn-primary">📄 Export to PDF</button>
+        <!-- <button onclick="enableAllEditing()" class="btn btn-warning">🔓 Force All Editable</button> -->
+    </div>
+
+    <!-- Status prompt -->
+    <div id="status" class="status-container"></div>
+</div>
+
+<!-- initialization script -->
+<script>
+    // Initialized after the page is loaded
+    document.addEventListener('DOMContentLoaded', function() {
+        logger.debug('🚀 DOCXPress Editor initializing...');
+        
+        // Initialize editor data
+        window.docxSession = {
+            id: "{{ session_id }}",
+            changes: {},
+            originalContent: {}
+        };
+        
+        // Save original content
+        document.querySelectorAll('[contenteditable="true"]').forEach(element => {
+            window.docxSession.originalContent[element.id] = element.innerText;
+        });
+        
+        logger.debug('✅ DOCXEditor initialization completed，sessionID:', window.docxSession.id);
+        
+        // Add keyboard shortcuts
+        document.addEventListener('keydown', function(e) {
+            // Ctrl + S save
+            if (e.ctrlKey && e.key === 's') {
+                e.preventDefault();
+                saveChanges();
+            }
+            
+            // Ctrl + E ExportDOCX
+            if (e.ctrlKey && e.key === 'e') {
+                e.preventDefault();
+                exportToDocx();
+            }
+            
+            // Ctrl + P ExportPDF
+            if (e.ctrlKey && e.key === 'p') {
+                e.preventDefault();
+                exportToPDF();
+            }
+        });
+        
+    });
+</script>
+{% endblock %}

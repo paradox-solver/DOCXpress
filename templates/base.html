@@ -1,0 +1,34 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{% block title %}DOCXPress - Light-weighed document editor{% endblock %}</title>
+    <link rel="stylesheet" href="{{ url_for('static', path='css/styles.css') }}">
+    {% block extra_css %}{% endblock %}
+</head>
+<body>
+    <header>
+        <div class="header-content">
+            <h1>📝 DOCXpress</h1>
+            <p class="subtitle">A light-weighed document editor. Edit your document like filling out a sheet.</p>
+        </div>
+    </header>
+    
+    <main>
+        {% block content %}{% endblock %}
+    </main>
+    
+    <footer>
+        <div class="footer-content">
+            <p>DOCXpress © 2025 - based on Pythononline document editor</p>
+            <p class="tech-info">
+                technology stack: FastAPI + python-docx + Aspose.Words
+            </p>
+        </div>
+    </footer>
+    
+    <script src="{{ url_for('static', path='js/editor.js') }}"></script>
+    {% block extra_js %}{% endblock %}
+</body>
+</html>

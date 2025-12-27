@@ -1,0 +1,167 @@
+{% extends "base.html" %}
+
+{% block title %}Upload documents - DOCXPress{% endblock %}
+
+{% block content %}
+<div class="upload-container">
+    <div class="upload-card">
+        <div class="upload-icon">
+            📤
+        </div>
+        
+        <h2>Upload Document</h2>
+        <p class="upload-description">
+            Upload your .docx Document to start editing.
+        </p>
+        
+        <form id="uploadForm" action="/upload" method="post" enctype="multipart/form-data" onsubmit="return handleSubmit(event)">
+            <script>
+                function handleSubmit(event) {
+                    const fileInput = document.getElementById('fileInput');
+                    
+                    // Basic verification
+                    if (!fileInput.files.length) {
+                        alert('No file selected. Please browse a .docx file first');
+                        return false;
+                    }
+                    
+                    const file = fileInput.files[0];
+                    if (!file.name.toLowerCase().endsWith('.docx')) {
+                        alert('Only supports .docx format file');
+                        return false;
+                    }
+                    
+                    // Check if template exists（sync mode）
+                    let hasExistingTemplate = false;
+                    
+                    // Use sync AJAX examine（Not recommended，but simple）
+                    const xhr = new XMLHttpRequest();
+                    xhr.open('GET', '/api/check-template', false); // false Indicates synchronization
+                    xhr.send();
+                    
+                    if (xhr.status === 200) {
+                        const data = JSON.parse(xhr.responseText);
+                        hasExistingTemplate = data.exists;
+                    }
+                    
+                    if (hasExistingTemplate) {
+                        if (!confirm('⚠️ Template file already exists，Uploading a new file will replace the existing template.\n\nDo you want to continue?？')) {
+                            return false;
+                        }
+                    }
+                    
+                    // show loading status
+                    const submitBtn = document.querySelector('.upload-btn');
+                    submitBtn.innerHTML = '⏳ Uploading...';
+                    submitBtn.disabled = true;
+                    
+                    return true; // Allow form submission
+                }
+            </script>
+            <div class="file-input-container">
+                <input type="file" name="file" id="fileInput" accept=".docx">
+                <label for="fileInput" class="file-input-label">
+                    <span class="browse-btn">Browse files</span>
+                    <span class="file-name" id="fileName">choose .docx document</span>
+                </label>
+            </div>
+            
+            <div class="requirements">
+                <h4>📋 Require:</h4>
+                <ul>
+                    <li>Only supports .docx format file</li>
+                    <li>Maximum file size: 50MB</li>
+                    <li>Document should contain text content</li>
+                    <li>Both tables and paragraphs can be edited</li>
+                    <li>Can be exported to .docx or .pdf (with watermark)</li>
+                    <li>Picture editing is currently not supported</li>
+                </ul>
+            </div>
+            
+            <button type="submit" class="btn btn-primary upload-btn">
+                Start editing →
+            </button>
+        </form>
+            <!-- Add after the form -->
+        <div class="existing-template-section" style="margin-top: 2rem; padding-top: 2rem; border-top: 1px solid #eee;">
+            {% if template_exists %}
+            <h3 style="color: #2c3e50; margin-bottom: 1rem;">📝 Edit existing document</h3>
+            <p style="color: #7f8c8d; margin-bottom: 1.5rem;">
+                Existing uploaded document found. Continue editing or upload a new document to replace it.
+            </p>
+            <div style="display: flex; gap: 1rem; justify-content: center;">
+                <a href="/editor" class="btn btn-primary" style="text-decoration: none;">
+                    ✏️ Continue editing an existing document
+                </a>
+                <button onclick="confirmReplace()" class="btn btn-secondary">
+                    📤 Upload new document to replace
+                </button>
+            </div>
+            {% endif %}
+        </div>
+
+        <script>
+        // Check if template exists
+        async function checkExistingTemplate() {
+            try {
+                const response = await fetch('/api/check-template');
+                const data = await response.json();
+                
+                if (data.exists) {
+                    // Show existing document section
+                    const section = document.querySelector('.existing-template-section');
+                    if (section) {
+                        section.style.display = 'block';
+                    }
+                    
+                    // Add upload replacement confirmation
+                    window.confirmReplace = function() {
+                        if (confirm('⚠️ Uploading a new document will replace the existing template，Do you want to continue?？')) {
+                            document.getElementById('fileInput').click();
+                        }
+                    };
+                }
+            } catch (error) {
+                logger.error('Check template failed:');
+            }
+        }
+
+        // File selection processing
+        document.getElementById('fileInput').addEventListener('change', function(e) {
+            const fileName = this.files[0]?.name || 'choose .docx document';
+            document.getElementById('fileName').textContent = fileName;
+            alert('Document replaced. Click "Start Editing" to begin')
+        });
+
+        // Check when page loads
+        document.addEventListener('DOMContentLoaded', checkExistingTemplate);
+        </script>
+        <div class="sample-docs">
+            <h4>🎯 Function example:</h4>
+            <div class="sample-grid">
+                <div class="sample-item">
+                    <div class="sample-icon">📝</div>
+                    <h5>Form editing</h5>
+                    <p>Edit your document as filling-in a sheet</p>
+                </div>
+                <div class="sample-item">
+                    <div class="sample-icon">📊</div>
+                    <h5>Form processing</h5>
+                    <p>Support independent editing of table cells</p>
+                </div>
+                <div class="sample-item">
+                    <div class="sample-icon">🔄</div>
+                    <h5>Live preview</h5>
+                    <p>Light-weighed editing experience</p>
+                </div>
+                <div class="sample-item">
+                    <div class="sample-icon">📥</div>
+                    <h5>Export to multiple formats</h5>
+                    <p>Support DOCX and PDF Format export</p>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+{% endblock %}
